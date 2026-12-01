@@ -1,6 +1,22 @@
 # Blue Vector on Streamlit Community Cloud
 
-The entry point is `app/dashboard.py`. This release exposes the full flow solver, not live GNN or price inference. Its scenarios are conditional simulations, not measurements or validated causal forecasts of a crisis.
+The entry point is `app/dashboard.py`. Its scenarios are conditional simulations, not measurements or validated causal forecasts of a crisis.
+
+The panels read saved model artifacts, so a missing file hides that panel instead of guessing:
+
+| Panel | File |
+| --- | --- |
+| Live metrics, globe colours | flow solver, run live for the selected throttles |
+| Brent card | `data/processed/brent_weekly_series.csv` (observed EIA weeks only; the price model's predictions are no longer shown) |
+| GNN toggle | `data/processed/gnn_edge_predictions.parquet` (from `scripts/gnn/evaluate_gnn.py`) |
+| Custom disruption | the flow solver, run live on the globe's own per-chokepoint throttles (all ten gates, Magellan included); the weekly player is hidden because custom has no weekly frames |
+| Weekly / monthly replay | `data/processed/weekly_replay.parquet` + `weekly_replay_kpis.csv` (from `scripts/flow_model/build_weekly_replay.py`) |
+
+When the GNN file is absent, the dashboard says so, disables the control and keeps showing the flow model.
+
+## Phone layout
+
+At 700 px and narrower, the two fixed panels become bottom sheets opened from the **Controls** and **Metrics** buttons at the right edge. The top bar scrolls horizontally so every scenario chip stays reachable, and the replay player spans the screen. The player is hidden in Custom mode because a custom solve has no weekly frames.
 
 ## Run locally
 
@@ -11,7 +27,7 @@ From the repository root, use Python 3.13:
 .venv/Scripts/python.exe -m streamlit run app/dashboard.py
 ```
 
-The pinned direct dependencies are the versions used for local preparation. Kepler.gl is optional and not installed by the cloud manifest; PyDeck is the supported default map.
+The pinned direct dependencies are the versions used for local preparation. The globe is deck.gl 9.3 loaded from jsDelivr inside `app/globe_template.py` (with `GlobeView` from `@deck.gl/core`, land outlines from `world-atlas`, and no mapbox/maplibre basemap), so the browser needs network access to that CDN. PyDeck and Kepler are no longer used: pydeck's bundled frontend has no `GlobeView`, which is what left the map stuck at a 400x300 flat canvas.
 
 ## Prepare data without committing it
 
@@ -21,7 +37,7 @@ The full solver requires the existing OD matrix and weekly chokepoint attributes
 .venv/Scripts/python.exe scripts/package_dashboard_data.py
 ```
 
-This creates ignored `data/processed/dashboard_bundle.zip` and its `.sha256` file. No upload occurs. The archive contains exactly `data/interim/od_matrix.csv` and `data/processed/chokepoint_weekly_attributes.parquet`. Configuration and topology come from tracked `config/` files. No raw trade records, credentials or model checkpoints are bundled.
+This creates ignored `data/processed/dashboard_bundle.zip` and its `.sha256` file. No upload occurs. The archive contains exactly the runtime artifacts declared in `app/cloud_data.py`: the OD matrix, the weekly chokepoint attributes, the observed Brent series, the replay frames and KPIs, and the GNN predictions. Configuration and topology come from tracked `config/` files. No raw trade records, credentials or model checkpoints are bundled.
 
 Have the data owner approve the bundle's hosting and access terms before upload: the OD matrix derives from Comtrade and the weekly series from PortWatch; private storage does not automatically authorize public redistribution. See `DATA.md`. Use a durable HTTPS download endpoint returning ZIP bytes directly, not a Drive preview page or an expiring signed URL. No storage provider has yet been selected or provisioned.
 
